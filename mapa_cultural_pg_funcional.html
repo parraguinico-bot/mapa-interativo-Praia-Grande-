@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mapa Cultural de Praia Grande - Links Corrigidos</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.min.js"></script>
+    <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.css" type="text/css">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    
+    <style>
+        /* ------------------------------------------------------------------ */
+        /* VARIÁVEIS DE COR E ESTILO DARK (Acessibilidade e Elegância) */
+        /* ------------------------------------------------------------------ */
+        :root {
+            --roxo-escuro: #1A0A33; /* Fundo principal */
+            --roxo-claro: #9A77FF; /* Destaque principal, títulos */
+            --lilas-suave: #D5BFFF; /* Texto e contornos */
+            --amarelo-dourado: #FFD700; /* Cor Polos */
+            --verde-neon: #39FF14; /* Cor Conviveres */
+            --azul-violete: #5D3FD3; /* Cor PICs e botões */
+            --tamanho-icone: 18px;
+        }
+
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Inter', sans-serif; 
+            background: radial-gradient(circle at top left, var(--roxo-escuro) 0%, #0D001F 100%);
+        }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+
+        /* BARRA LATERAL (Sidebar) */
+        .sidebar {
+            position: absolute; top: 15px; left: 15px; z-index: 10;
+            background: rgba(40, 20, 60, 0.98); /* Fundo quase opaco */
+            padding: 20px; 
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); 
+            max-height: 90vh;
+            overflow-y: auto; 
+            width: 90%; max-width: 320px;
+            color: var(--lilas-suave);
+            border: 1px solid var(--azul-violete);
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease;
+        }
+        .sidebar h2 { color: var(--roxo-claro); margin-top: 0; border-bottom: 2px solid var(--azul-violete); padding-bottom: 10px; }
+        
+        /* Botão para mostrar/esconder a sidebar (MOBILE) */
+        #menu-toggle {
+            position: absolute; top: 15px; right: 15px; z-index: 15;
+            background-color: var(--azul-violete); 
+            color: white; 
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            transition: background-color 0.2s ease;
+            display: none; /* Escondido por padrão, exibido no mobile */
+        }
+        #menu-toggle:hover { background-color: var(--roxo-claro); }
+
+        /* Responsividade da Sidebar */
+        @media (min-width: 768px) {
+            .sidebar { /* Desktop: Sempre visível */
+                transform: translateX(0);
+                opacity: 1;
+                pointer-events: all;
+            }
+        }
+        
+        @media (max-width: 767px) {
+            #menu-toggle {
+                display: block; /* Mobile: Botão visível */
+            }
+            .sidebar { /* Mobile: Escondida por padrão */
+                transform: translateX(-110%);
+                opacity: 0;
+                pointer-events: none; 
+            }
+            .sidebar.is-open { /* Mobile: Aberta ao clicar no botão */
+                transform: translateX(0);
+                opacity: 1;
+                pointer-events: all;
+            }
+        }
+
+        /* GRUPOS DE FILTRO E BOTÕES */
+        .filter-group { margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .legend-icon { 
+            display: inline-flex; justify-content: center; align-items: center;
+            width: 24px; height: 24px; border-radius: 4px; margin-right: 8px;
+            font-size: 14px; color: #fff; border: 1px solid white;
+        }
+        .filter-group input[type="checkbox"] { 
+            appearance: none; -webkit-appearance: none; width: 16px; height: 16px; 
+            border: 2px solid var(--lilas-suave); border-radius: 4px; margin-right: 10px;
+            cursor: pointer; transition: all 0.2s ease;
+        }
+        .filter-group input[type="checkbox"]:checked { background-color: var(--roxo-claro); border-color: var(--lilas-suave); }
+        .action-button { background-color: var(--azul-violete); color: white; padding: 10px; border: none; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 10px; font-weight: 600; transition: background-color 0.2s ease, transform 0.1s ease; }
+        .action-button:hover { background-color: var(--roxo-claro); transform: translateY(-2px); }
+
+        /* BUSCA (Geocoder) */
+        .mapboxgl-ctrl-geocoder { width: 100%; margin-bottom: 20px; }
+        .mapboxgl-ctrl-geocoder input { background: transparent !important; color: var(--lilas-suave) !important; border-radius: 6px; border: 1px solid var(--azul-violete); }
+        
+        /* MARCADORES CUSTOMIZADOS */
+        .marker {
+            padding: 5px 8px; border-radius: 8px; border: 1px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5); transition: all 0.2s ease-in-out; cursor: pointer;
+            text-align: center;
+        }
+        .marker:hover { transform: scale(1.1) translateY(-5px); box-shadow: 0 0 15px 3px var(--lilas-suave); }
+        .marker i { font-size: var(--tamanho-icone); color: #fff; text-shadow: 1px 1px 2px #000; }
+        .marker.pics { background-color: var(--azul-violete); border-color: var(--lilas-suave); }
+        .marker.conviveres { background-color: var(--verde-neon); border-color: #fff; }
+        .marker.polos_culturais { background-color: var(--amarelo-dourado); border-color: var(--roxo-claro); }
+        .marker.bibliotecas { background-color: var(--roxo-claro); border-color: #fff; }
+
+        /* POPUP CUSTOMIZADO */
+        .mapboxgl-popup-content { 
+            background: rgba(30, 10, 50, 0.95) !important; color: var(--lilas-suave); padding: 15px; 
+            border-radius: 10px !important; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--roxo-claro); max-width: 280px;
+        }
+        .mapboxgl-popup-close-button {
+            color: var(--lilas-suave) !important; font-size: 1.5em !important; 
+            opacity: 0.8 !important; right: 8px !important; top: 8px !important;
+            transition: color 0.2s;
+        }
+        .mapboxgl-popup-close-button:hover {
+            color: var(--roxo-claro) !important; opacity: 1 !important;
+        }
+        .mapboxgl-popup-tip { border-top-color: rgba(30, 10, 50, 0.95) !important; }
+
+        .popup-name { font-weight: 800; margin-bottom: 5px; font-size: 1.2em; color: var(--roxo-claro); line-height: 1.2; }
+        .popup-info p { margin: 5px 0; font-size: 0.85em; }
+        .popup-link { 
+            display: block; margin-top: 10px; font-size: 0.8em; text-decoration: none; 
+            color: var(--verde-neon); font-weight: 600; transition: color 0.2s ease;
+        }
+        .popup-link:hover { color: var(--amarelo-dourado); }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<button id="menu-toggle" aria-label="Abrir/Fechar Filtros e Legenda"><i class="fas fa-bars"></i></button>
+
+<div id="sidebar" class="sidebar">
+    <h2>Explorar Praia Grande</h2>
+    
+    <div id="geocoder" class="mapboxgl-ctrl-geocoder"></div>
+
+    <div class="filter-group">
+        <label style="font-weight: bold; color: var(--roxo-claro); margin-bottom: 5px;">Legenda e Filtro:</label>
+        <label>
+            <input type="checkbox" id="filter-pics" value="pics" checked>
+            <span class="legend-icon" style="background-color: var(--azul-violete);"><i class="fas fa-handshake"></i></span>
+            PICs (Integração e Cidadania)
+        </label>
+        <label>
+            <input type="checkbox" id="filter-conviveres" value="conviveres" checked>
+            <span class="legend-icon" style="background-color: var(--verde-neon);"><i class="fas fa-users"></i></span>
+            Conviver (Melhor Idade)
+        </label>
+        <label>
+            <input type="checkbox" id="filter-polos_culturais" value="polos_culturais" checked>
+            <span class="legend-icon" style="background-color: var(--amarelo-dourado);"><i class="fas fa-theater-mask"></i></span>
+            Polos Culturais/Espaços
+        </label>
+        <label>
+            <input type="checkbox" id="filter-bibliotecas" value="bibliotecas" checked>
+            <span class="legend-icon" style="background-color: var(--roxo-claro);"><i class="fas fa-book-open"></i></span>
+            Bibliotecas Municipais
+        </label>
+    </div>
+
+    <button id="reset-view-button" class="action-button">Resetar Zoom</button>
+</div>
+
+<script>
+    // *******************************************************************
+    // INFORMAÇÃO CRÍTICA: SUBSTITUA SEU TOKEN MAPBOX AQUI!
+    // Você pode obter um em https://www.mapbox.com/
+    // *******************************************************************
+    const MAPBOX_TOKEN = "pk.eyJ1IjoiaXppc2hlaW5lY2tlIiwiYSI6ImNtZzh5M2p2OTBjdjYybW9saXBwaXZ4MGMifQ.2ICS2XcwbWNtJtlxDZPl9g"; 
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+
+    const ICONS = {
+        'pics': 'fas fa-handshake',
+        'conviveres': 'fas fa-users',
+        'polos_culturais': 'fas fa-theater-mask',
+        'bibliotecas': 'fas fa-book-open'
+    };
+    
+    const CATEGORY_STYLES = {
+        'pics': { className: 'pics' },
+        'conviveres': { className: 'conviveres' },
+        'polos_culturais': { className: 'polos_culturais' },
+        'bibliotecas': { className: 'bibliotecas' }
+    };
+
+    const initialCenter = [-46.47, -24.018];
+    const initialZoom = 11;
+    const bounds = [-46.61, -24.09, -46.39, -23.99]; 
+    
+    // DADOS GEOJSON (Com COORDENADA DA BIBLIOTECA SAMAMBAIA CORRIGIDA)
+    // OBS: O campo "googleMapsUrl" foi removido, pois o link funcional será gerado no JS.
+    const pontos = {
+        "type": "FeatureCollection",
+        "features": [
+            // PICs
+            { "type": "Feature", "properties": { "name": "PIC Melvi", "category": "pics", "address": "Rua Heleni Rosa, 114 - Melvi", "phone": "(13) 3594-5056" }, "geometry": { "type": "Point", "coordinates": [-46.541416, -24.032649] } },
+            { "type": "Feature", "properties": { "name": "PIC Vila Alice (Anhanguera)", "category": "pics", "address": "Rua Renata Câmara Agondi, 50 - Anhanguera", "phone": "(13) 3471-2120" }, "geometry": { "type": "Point", "coordinates": [-46.505052, -24.018041] } },
+            { "type": "Feature", "properties": { "name": "PIC Quietude", "category": "pics", "address": "Rua Milton Daniels, s/nº - Quietude (CRAS)", "phone": "(13) 3472-8246" }, "geometry": { "type": "Point", "coordinates": [-46.476162, -24.018365] } },
+            { "type": "Feature", "properties": { "name": "PIC Real", "category": "pics", "address": "Av. Presidente Kennedy, 17.483 - Real", "phone": "(13) 3473-6623" }, "geometry": { "type": "Point", "coordinates": [-46.560067, -24.062013] } },
+            { "type": "Feature", "properties": { "name": "PIC Sítio do Campo / Polo Leopoldo E. V.", "category": "pics", "address": "Rua José Bonifácio, s/nº - Sítio do Campo", "phone": "(13) 3496-5065" }, "geometry": { "type": "Point", "coordinates": [-46.442385, -24.004415] } },
+            
+            // CONVIVERES
+            { "type": "Feature", "properties": { "name": "Conviver Caiçara", "category": "conviveres", "address": "Rua Maria Antunes Navarro, 1435 - Caiçara", "phone": "(13) 3594-7497" }, "geometry": { "type": "Point", "coordinates": [-46.544525, -24.053715] } },
+            { "type": "Feature", "properties": { "name": "Conviver Guilhermina", "category": "conviveres", "address": "Rua Praia dos Sonhos, 245 - Guilhermina", "phone": "(13) 3496-5058" }, "geometry": { "type": "Point", "coordinates": [-46.425332, -24.008453] } },
+            { "type": "Feature", "properties": { "name": "Vivência Boqueirão – Néa Cordovil", "category": "conviveres", "address": "Av. Presidente Castelo Branco, s/nº - Boqueirão", "phone": "(13) 3496-5060" }, "geometry": { "type": "Point", "coordinates": [-46.410319, -24.004944] } },
+            { "type": "Feature", "properties": { "name": "Vivência Ocian – Maria Fernanda", "category": "conviveres", "address": "Av. Presidente Castelo Branco, s/nº - Ocian", "phone": "(13) 3496-5061" }, "geometry": { "type": "Point", "coordinates": [-46.505788, -24.026850] } },
+            { "type": "Feature", "properties": { "name": "Conviver Tupi", "category": "conviveres", "address": "Rua Xavantes, nº 51, Bairro Tupi", "phone": "(13) 3496-5017" }, "geometry": { "type": "Point", "coordinates": [-46.467319, -24.020589] } },
+            { "type": "Feature", "properties": { "name": "Conviver Solemar (Lygia Pires Dell'Osso)", "category": "conviveres", "address": "Av. Presidente Kennedy, s/nº - Solemar", "phone": "(13) 3496-5053" }, "geometry": { "type": "Point", "coordinates": [-46.600989, -24.081519] } },
+
+            // POLOS CULTURAIS / ESPAÇOS
+            { "type": "Feature", "properties": { "name": "Complexo Cultural Palácio das Artes (PDA)", "category": "polos_culturais", "address": "Av. São Paulo, 900 - Boqueirão", "phone": "(13) 3496-5707" }, "geometry": { "type": "Point", "coordinates": [-46.410886, -24.002879] } },
+            { "type": "Feature", "properties": { "name": "Polo Esportivo e Cultural Leopoldo Estácio Vanderlinde", "category": "polos_culturais", "address": "Rua José Bonifácio, Sítio do Campo", "phone": "(13) 3496-5065" }, "geometry": { "type": "Point", "coordinates": [-46.442385, -24.004415] } },
+            
+            // BIBLIOTECAS MUNICIPAIS
+            { "type": "Feature", "properties": { "name": "Biblioteca Municipal Porto do Saber (PDA)", "category": "bibliotecas", "address": "Av. São Paulo, 900 - Boqueirão (no PDA)", "phone": "(13) 3496-5358" }, "geometry": { "type": "Point", "coordinates": [-46.410886, -24.002879] } },
+            // COORDENADA CORRIGIDA E VERIFICADA: -46.5262043 (Long) | -24.0345716 (Lat)
+            { "type": "Feature", "properties": { "name": "Biblioteca Municipal Sílvia Lemos Smith (Samambaia)", "category": "bibliotecas", "address": "Rua dos Rosedás, s/nº - Samambaia", "phone": "(13) 3496-5024" }, "geometry": { "type": "Point", "coordinates": [-46.5262043, -24.0345716] } }, 
+            { "type": "Feature", "properties": { "name": "Biblioteca Pública Municipal Presidente Médici", "category": "bibliotecas", "address": "Rua Cornélio Procópio, 267 - Boqueirão", "phone": "(13) 3473-7060" }, "geometry": { "type": "Point", "coordinates": [-46.411652, -24.005118] } }
+        ]
+    };
+
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/dark-v11',
+        center: initialCenter,
+        zoom: initialZoom,
+        minZoom: 10,
+        maxBounds: bounds
+    });
+
+    // Inicialização da Sidebar e Lógica Mobile
+    const sidebar = document.getElementById('sidebar');
+    const menuToggle = document.getElementById('menu-toggle');
+    const isMobile = window.matchMedia("(max-width: 767px)").matches;
+    
+    if (!isMobile) {
+        sidebar.classList.add('is-open');
+    }
+    
+    menuToggle.addEventListener('click', () => {
+        const isOpen = sidebar.classList.toggle('is-open');
+        menuToggle.innerHTML = isOpen ? '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>';
+    });
+
+    // Personalização do estilo do mapa (Dark Elegant)
+    map.on('style.load', () => {
+        map.setPaintProperty('road-primary', 'line-color', '#A78BFA');
+        map.setPaintProperty('road-major', 'line-color', '#A78BFA');
+        map.setPaintProperty('water', 'fill-color', '#100030'); 
+        map.setPaintProperty('landcover-tree', 'fill-color', '#250F48'); 
+        map.setPaintProperty('landcover-grass', 'fill-color', '#250F48');
+    });
+
+    const geocoder = new MapboxGeocoder({
+        accessToken: mapboxgl.accessToken,
+        mapboxgl: mapboxgl,
+        marker: false,
+        placeholder: 'Buscar Endereço em PG...',
+        bbox: bounds
+    });
+    document.getElementById('geocoder').appendChild(geocoder.onAdd(map));
+
+    document.getElementById('reset-view-button').addEventListener('click', () => {
+        map.flyTo({ center: initialCenter, zoom: initialZoom, essential: true });
+        if (isMobile) {
+            sidebar.classList.remove('is-open');
+            menuToggle.innerHTML = '<i class="fas fa-bars"></i>';
+        }
+    });
+
+    map.on('load', () => {
+        const hoverPopup = new mapboxgl.Popup({
+            closeButton: false, closeOnClick: false, anchor: 'bottom', offset: 20
+        });
+
+        pontos.features.forEach((feature) => {
+            const category = feature.properties.category;
+            const iconClass = ICONS[category];
+            
+            const el = document.createElement('div');
+            el.className = `marker ${CATEGORY_STYLES[category].className}`;
+            el.title = feature.properties.name; 
+            el.innerHTML = `<i class="${iconClass}"></i>`;
+
+            const marker = new mapboxgl.Marker(el)
+                .setLngLat(feature.geometry.coordinates)
+                .addTo(map);
+
+            el.addEventListener('click', () => {
+                const [lng, lat] = feature.geometry.coordinates;
+                map.flyTo({ center: [lng, lat], zoom: 15, speed: 0.9, curve: 1 });
+
+                const properties = feature.properties;
+                const phone = properties.phone ? `<p>Tel/Contato: ${properties.phone}</p>` : '';
+                
+                // GERA O LINK FUNCIONAL DO GOOGLE MAPS USANDO AS COORDENADAS
+                const googleMapsLink = `https://maps.google.com/?q=${lat},${lng}`;
+
+                const popupContent = `
+                    <div class="popup-info">
+                        <div class="popup-name">${properties.name}</div>
+                        <p>Endereço: ${properties.address}</p>
+                        ${phone}
+                        <a href="${googleMapsLink}" target="_blank" class="popup-link">Ver no Google Maps →</a>
+                    </div>
+                `;
+
+                new mapboxgl.Popup({ closeOnClick: false, closeButton: true, offset: 25 }) 
+                    .setLngLat(feature.geometry.coordinates)
+                    .setHTML(popupContent)
+                    .addTo(map);
+            });
+            
+            // Adiciona pop-up de hover (desktop)
+            if (!isMobile) {
+                el.addEventListener('mouseenter', () => {
+                    hoverPopup.setLngLat(feature.geometry.coordinates)
+                        .setHTML(`<p style="font-size:0.9em; font-weight:600; color:var(--lilas-suave); margin:0;">${feature.properties.name}</p>`)
+                        .addTo(map);
+                });
+                el.addEventListener('mouseleave', () => {
+                    hoverPopup.remove();
+                });
+            }
+        });
+        
+        map.fitBounds(bounds, { padding: 50, duration: 1000 });
+        setupFilters();
+    });
+
+    function setupFilters() {
+        const checkboxes = document.querySelectorAll('.filter-group input[type="checkbox"]');
+        const markers = document.querySelectorAll('.marker');
+
+        const updateFilters = () => {
+            const enabledCategories = Array.from(checkboxes)
+                .filter(cb => cb.checked)
+                .map(cb => cb.value);
+
+            markers.forEach(markerEl => {
+                const classList = markerEl.className.split(' ');
+                const category = classList.find(cls => ['pics', 'conviveres', 'polos_culturais', 'bibliotecas'].includes(cls));
+                
+                markerEl.style.display = enabledCategories.includes(category) ? 'block' : 'none';
+            });
+        };
+        
+        checkboxes.forEach(cb => cb.addEventListener('change', updateFilters));
+        updateFilters();
+    }
+</script>
+
+</body>
+</html>
